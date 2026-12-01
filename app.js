@@ -8,7 +8,49 @@ function utf8b64url(str){return b64url(new TextEncoder().encode(str));}
 async function api(path,options={}){if(!accessToken||Date.now()>expiresAt){accessToken=null;connected(false);throw new Error("Sesja wygasła. Połącz ponownie konto Google.");}const r=await fetch("https://gmail.googleapis.com/gmail/v1/users/me/"+path,{...options,headers:{Authorization:"Bearer "+accessToken,"Content-Type":"application/json",...(options.headers||{})}});if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error?.message||"Błąd Gmail API: "+r.status);}return r.status===204?{}:r.json();}
 function header(headers,name){return headers?.find(h=>h.name.toLowerCase()===name.toLowerCase())?.value||"";}
 async function loadMessages(){status("Pobieram wiadomości...");$("messages").innerHTML="";try{const list=await api("messages?maxResults=20&labelIds=INBOX");if(!list.messages?.length){$("messages").textContent="Skrzynka odbiorcza jest pusta.";status("Pobrano skrzynkę.");return;}const details=await Promise.all(list.messages.slice(0,20).map(m=>api("messages/"+m.id+"?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date")));for(const m of details){const item=document.createElement("article");item.style.cssText="padding:12px 0;border-bottom:1px solid #e5e9f0";const from=document.createElement("strong");from.textContent=header(m.payload?.headers,"From")||"(nieznany nadawca)";const subject=document.createElement("div");subject.textContent=header(m.payload?.headers,"Subject")||"(bez tematu)";const date=document.createElement("small");date.textContent=header(m.payload?.headers,"Date");const snippet=document.createElement("p");snippet.className="small";snippet.textContent=m.snippet||"";item.append(from,subject,date,snippet);$("messages").append(item);}status("Pobrano "+details.length+" wiadomości.");}catch(e){status(e.message,true);}}
-async function connect(){const clientId=$("clientId").value.trim();if(!clientId.endsWith(".apps.googleusercontent.com")){status("Wpisz prawidłowy identyfikator klienta OAuth Google.",true);return;}if(!window.google?.accounts?.oauth2){status("Moduł logowania Google jeszcze się ładuje. Spróbuj za chwilę.",true);return;}tokenClient=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:SCOPES,callback:async response=>{if(response.error){status("Logowanie Google nie powiodło się: "+response.error,true);return;}accessToken=response.access_token;expiresAt=Date.now()+(Number(response.expires_in||3600)-60)*1000;connected(true);try{const profile=await api("profile");$("account").textContent="Połączono: "+(profile.emailAddress||"konto Google");status("Połączono z Gmail.");await loadMessages();}catch(e){status(e.message,true);}}});tokenClient.requestAccessToken({prompt:"consent"});}
+async function connect(){
+  const clientId=$("clientId").value.trim();
+  if(!clientId.endsWith(".apps.googleusercontent.com")){status("Wpisz prawidłowy identyfikator klienta OAuth Google.",true);return;}
+  if(!window.google?.accounts?.oauth2){status("Moduł logowania Google jeszcze się ładuje. Spróbuj za chwilę.",true);return;}
+  $("connect").disabled=true;
+  status("Otwieram bezpieczne logowanie Google...");
+  const finish=()=>{$("connect").disabled=false;};
+  tokenClient=google.accounts.oauth2.initTokenClient({
+    client_id:clientId,
+    scope:SCOPES,
+    callback:async response=>{
+      finish();
+      if(response.error||!response.access_token){
+        status("Google nie przekazał tokenu: "+(response.error||"brak access_token")+". Spróbuj ponownie.",true);
+        return;
+      }
+      accessToken=response.access_token;
+      expiresAt=Date.now()+(Number(response.expires_in||3600)-60)*1000;
+      connected(true);
+      status("Token odebrany. Sprawdzam dostęp do Gmail...");
+      try{
+        const profile=await api("profile");
+        $("account").textContent="Połączono: "+(profile.emailAddress||"konto Google");
+        status("Połączono z Gmail. Pobieram skrzynkę...");
+        await loadMessages();
+      }catch(e){
+        accessToken=null;expiresAt=0;connected(false);
+        status("Token otrzymano, ale Gmail API zwróciło błąd: "+e.message,true);
+      }
+    },
+    error_callback:error=>{
+      finish();
+      status("Okno logowania Google: "+(error?.type||"nie udało się otworzyć lub zostało zamknięte")+". Kliknij Połącz z Gmail i zezwól na wyskakujące okno.",true);
+    }
+  });
+  try{
+    // Google ma już zapisaną zgodę, więc nie wymuszamy ponownego ekranu consent.
+    tokenClient.requestAccessToken({prompt:"select_account"});
+  }catch(e){
+    finish();
+    status("Nie udało się uruchomić logowania Google: "+e.message,true);
+  }
+}
 $("connect").addEventListener("click",connect);
 $("disconnect").addEventListener("click",()=>{if(accessToken&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(accessToken);accessToken=null;expiresAt=0;$("account").textContent="";$("messages").textContent="Rozłączono konto.";connected(false);status("Konto zostało rozłączone.");});
 $("refresh").addEventListener("click",loadMessages);
