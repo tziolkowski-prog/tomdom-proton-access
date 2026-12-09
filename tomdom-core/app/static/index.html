@@ -19,6 +19,31 @@
 <section class="panel"><div class="row" style="align-items:center"><h2 style="flex:1">Rejestr zleceń</h2><div class="actions"><button class="secondary" id="refresh">Odśwież</button><button id="export">Eksport CSV</button></div></div>
 <div class="muted">Zlecenia bez współrzędnych nie są automatycznie zatwierdzane. System blokuje wpisy z koordynatami poza skonfigurowanym limitem.</div>
 <div style="overflow:auto;margin-top:12px"><table><thead><tr><th>Zlecenie</th><th>Lokalizacja</th><th>Ocena</th><th>Status</th><th>Termin</th></tr></thead><tbody id="leads"><tr><td colspan="5">Połącz panel, aby pobrać dane.</td></tr></tbody></table></div></section>
+
+<section class="panel">
+  <h2>Ewidencja godzin pracy</h2>
+  <form id="timeForm">
+    <div class="row">
+      <input name="employee_name" placeholder="Pracownik" required>
+      <input name="site_name" placeholder="Budowa / miejsce pracy" required>
+      <input name="work_date" type="date" required>
+    </div>
+    <div class="row">
+      <label>Od <input name="start_time" type="time" required></label>
+      <label>Do <input name="end_time" type="time" required></label>
+      <label>Przerwa (min) <input name="break_minutes" type="number" min="0" max="600" value="0"></label>
+    </div>
+    <textarea name="notes" placeholder="Uwagi (opcjonalnie)"></textarea>
+    <button type="submit">Zapisz godziny</button>
+  </form>
+  <div class="row" style="margin-top:12px">
+    <div><strong>Wszystkie wpisane godziny</strong><div id="hoursTotal">0,00 h</div></div>
+    <div><strong>Zatwierdzone godziny</strong><div id="hoursApproved">0,00 h</div></div>
+    <div class="actions"><button type="button" class="secondary" id="timeRefresh">Odśwież</button><button type="button" id="timeExport">Eksport CSV</button></div>
+  </div>
+  <div id="timeMsg" class="notice">Połącz panel, aby wczytać ewidencję.</div>
+  <div style="overflow:auto"><table><thead><tr><th>Pracownik</th><th>Budowa</th><th>Data</th><th>Godziny</th><th>Łącznie</th><th>Uwagi</th><th>Status</th></tr></thead><tbody id="timeRows"><tr><td colspan="7">Połącz panel, aby pobrać wpisy.</td></tr></tbody></table></div>
+</section>
 </main>
 <script>
 const $=id=>document.getElementById(id);let token=localStorage.getItem("tomdom_api_token")||"";$("token").value=token;
