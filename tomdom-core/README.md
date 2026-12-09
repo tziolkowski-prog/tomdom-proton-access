@@ -5,10 +5,10 @@ Oddzielny system firmy TOMDOM. Nie modyfikuje istniejącej aplikacji Proton Acce
 ## Uruchomienie na laptopie (Windows)
 1. Zainstaluj Python 3.11 lub nowszy.
 2. Pobierz katalog `tomdom-core` z tej gałęzi na laptop.
-3. Uruchom `run_windows.bat`. Przy pierwszym uruchomieniu utworzy środowisko i zainstaluje zależności.
-4. Skrypt utworzy `.env` z szablonu i zatrzyma się. Wygeneruj długi losowy token i wpisz go jako `TOMDOM_API_TOKEN` w `.env`.
-5. Uruchom ponownie `run_windows.bat`.
-6. Kontrola: `http://127.0.0.1:8000/health`. Dokumentacja API: `http://127.0.0.1:8000/docs`.
+3. Uruchom `start-app.vbs` albo dwukrotnie kliknij `run_windows.bat`.
+4. Przy pierwszym uruchomieniu skrypt utworzy środowisko, zainstaluje zależności i automatycznie wygeneruje token API w pliku `.env`.
+5. Skrypt uruchomi serwer i otworzy `http://127.0.0.1:8000`. Token wyświetli się w oknie konsoli. Wklej go w polu dostępu w panelu.
+6. Kolejne uruchomienia zachowują istniejący `.env` i bazę danych. Kontrola działania: `http://127.0.0.1:8000/health`. Dokumentacja API: `http://127.0.0.1:8000/docs`.
 
 Token wygenerujesz poleceniem:
 `py -c "import secrets; print(secrets.token_urlsafe(48))"`
