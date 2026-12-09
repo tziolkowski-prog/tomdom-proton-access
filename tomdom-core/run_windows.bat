@@ -58,7 +58,7 @@ echo [3/4] Token dostepu:
 echo.
 echo Wklej powyzszy token w panelu TOMDOM CORE.
 echo [4/4] Uruchamianie serwera...
-start "" http://127.0.0.1:8000
+start "" powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 3; Start-Process 'http://127.0.0.1:8000'"
 ".venv\Scripts\python.exe" -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 echo.
 echo Serwer zostal zatrzymany. Sprawdz komunikaty bledu powyzej.
