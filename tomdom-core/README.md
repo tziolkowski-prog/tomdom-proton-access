@@ -42,3 +42,21 @@ curl -X POST http://127.0.0.1:8000/api/leads ^
 
 ## Testy
 `python -m unittest discover -s tests`
+
+
+## Ewidencja godzin pracy
+
+Panel TOMDOM CORE zawiera teraz sekcję „Ewidencja godzin pracy”.
+
+Dostępne endpointy (wymagają nagłówka `Authorization: Bearer TWÓJ_TOKEN`):
+- `POST /api/time-entries` — dodanie wpisu pracownika i budowy;
+- `GET /api/time-entries` — lista wpisów, filtrowanie po pracowniku, budowie, dacie i statusie;
+- `GET /api/time-entries/summary` — podsumowanie godzin pracowników;
+- `PATCH /api/time-entries/{id}/status` — zatwierdzenie lub odrzucenie wpisu;
+- `GET /api/time-entries.csv` — eksport ewidencji do CSV.
+
+Obliczanie uwzględnia przerwę oraz zmianę nocną przechodzącą przez północ. Nowe wpisy otrzymują status `pending`; zatwierdzone godziny są liczone osobno. Dane są przechowywane w tej samej bazie SQLite TOMDOM.
+
+Testy: `python -m unittest discover -s tests`.
+
+Uwaga: to jest moduł ewidencji w panelu administracyjnym zabezpieczonym wspólnym tokenem API. Indywidualne konta pracowników, ich osobne logowanie i wdrożenie na laptopie wymagają kolejnego etapu oraz dostępu do środowiska docelowego. Zmiany w gałęzi GitHub nie aktualizują automatycznie działającego serwera ani aplikacji na telefonie.
