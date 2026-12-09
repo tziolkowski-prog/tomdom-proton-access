@@ -16,6 +16,8 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, HttpUrl
 
+from .timekeeping import init_timekeeping_db, router as timekeeping_router
+
 load_dotenv()
 
 APP_NAME = "TOMDOM CORE"
@@ -119,12 +121,14 @@ def assess_lead(data: LeadIn) -> tuple[float | None, str, str]:
     return distance, "GO", f"Lokalizacja mieści się w limicie ({distance:.1f} km). Wymagana ręczna ocena zakresu, terminu i rentowności."
 
 
-app = FastAPI(title=APP_NAME, version="0.1.0", description="Lokalny backend TOMDOM. Dostęp do danych wymaga tokenu Bearer.")
+app = FastAPI(title=APP_NAME, version="0.2.0", description="Lokalny backend TOMDOM. Dostęp do danych wymaga tokenu Bearer.")
+app.include_router(timekeeping_router, dependencies=[Depends(require_auth)])
 
 
 @app.on_event("startup")
 def startup() -> None:
     init_db()
+    init_timekeeping_db()
 
 
 @app.get("/health")
