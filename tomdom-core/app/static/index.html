@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TOMDOM CORE</title>
+<style>
+:root{font-family:system-ui,Segoe UI,sans-serif;color:#18212b;background:#f3f5f7}*{box-sizing:border-box}body{margin:0}header{background:#172b3a;color:#fff;padding:22px max(20px,calc((100vw - 1100px)/2))}h1{margin:0;font-size:25px}header p{margin:5px 0 0;color:#c7d4dc}.wrap{max-width:1100px;margin:24px auto;padding:0 18px}.panel{background:#fff;border:1px solid #e1e6ea;border-radius:12px;padding:18px;margin-bottom:16px}h2{font-size:18px;margin:0 0 14px}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:180px}input,textarea,button{font:inherit;padding:11px;border:1px solid #ccd5dc;border-radius:8px;width:100%}textarea{min-height:75px}button{background:#17384d;color:white;border:0;cursor:pointer;font-weight:600}button.secondary{background:#e8eef2;color:#1c3444}.actions{display:flex;gap:8px;align-items:center}.actions button{width:auto}.muted{color:#65727c;font-size:13px}.notice{padding:10px;border-radius:8px;background:#eef4f7;margin:12px 0}.notice.error{background:#fff0ed;color:#8b2e20}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e8ecef;vertical-align:top}th{color:#596773}.tag{font-weight:700}.GO{color:#137044}.WARUNKOWE{color:#9a6500}.NO-GO{color:#b32b25}@media(max-width:650px){table{display:block;overflow-x:auto}.panel{padding:14px}}
+</style></head>
+<body>
+<header><h1>TOMDOM CORE</h1><p>Panel operacyjny firmy · lokalny serwer</p></header>
+<main class="wrap">
+<section class="panel"><h2>Dostęp</h2><div class="row"><input id="token" type="password" placeholder="Wklej token API"><div class="actions"><button id="save">Połącz</button><button class="secondary" id="clear">Wyloguj</button></div></div><div class="muted">Token jest przechowywany tylko w tej przeglądarce. Nie udostępniaj go innym osobom.</div><div id="msg" class="notice">Wprowadź token, aby połączyć panel z lokalną bazą.</div></section>
+<section class="panel"><h2>Dodaj zlecenie</h2><form id="leadForm">
+<div class="row"><input name="title" placeholder="Nazwa zlecenia" required><input name="source_name" placeholder="Źródło, np. BIP / LOKUM" required></div>
+<div class="row"><input name="source_url" type="url" placeholder="Link do ogłoszenia" required><input name="location" placeholder="Miejscowość / adres"></div>
+<div class="row"><input name="latitude" type="number" step="any" placeholder="Szerokość geograficzna"><input name="longitude" type="number" step="any" placeholder="Długość geograficzna"><input name="deadline" placeholder="Termin ISO, np. 2027-01-15T12:00:00+01:00"></div>
+<textarea name="description" placeholder="Zakres prac, wymagania, uwagi"></textarea><input name="contact" placeholder="Dane kontaktowe"><p><button type="submit">Zapisz zlecenie</button></p>
+</form></section>
+<section class="panel"><div class="row" style="align-items:center"><h2 style="flex:1">Rejestr zleceń</h2><div class="actions"><button class="secondary" id="refresh">Odśwież</button><button id="export">Eksport CSV</button></div></div>
+<div class="muted">Zlecenia bez współrzędnych nie są automatycznie zatwierdzane. System blokuje wpisy z koordynatami poza skonfigurowanym limitem.</div>
+<div style="overflow:auto;margin-top:12px"><table><thead><tr><th>Zlecenie</th><th>Lokalizacja</th><th>Ocena</th><th>Status</th><th>Termin</th></tr></thead><tbody id="leads"><tr><td colspan="5">Połącz panel, aby pobrać dane.</td></tr></tbody></table></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let token=localStorage.getItem("tomdom_api_token")||"";$("token").value=token;
+function message(t,err=false){$("msg").textContent=t;$("msg").className="notice"+(err?" error":"")}
+async function api(path,opts={}){const r=await fetch(path,{...opts,headers:{...(opts.headers||{}),"Authorization":"Bearer "+token,...(opts.body?{"Content-Type":"application/json"}:{})}});let d;try{d=await r.json()}catch{d=await r.text()}if(!r.ok)throw new Error(d.detail||"Błąd API "+r.status);return d}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function refresh(){if(!token){message("Wprowadź token API.",true);return}try{const rows=await api("/api/leads");$("leads").innerHTML=rows.length?rows.map(x=>'<tr><td><strong>'+esc(x.title)+'</strong><br><span class="muted">'+esc(x.source_name)+' · <a href="'+esc(x.source_url)+'" target="_blank" rel="noopener">źródło</a></span></td><td>'+esc(x.location)+'<br><span class="muted">'+(x.distance_km==null?"brak danych":Number(x.distance_km).toFixed(1)+" km")+'</span></td><td class="tag '+esc(x.decision)+'">'+esc(x.decision)+'<br><span class="muted">'+esc(x.decision_reason)+'</span></td><td>'+esc(x.status)+'</td><td>'+esc(x.deadline||"brak")+'</td></tr>').join(""):'<tr><td colspan="5">Brak zapisanych zleceń.</td></tr>';message("Połączono. Liczba zleceń: "+rows.length)}catch(e){message(e.message,true)}}
+$("save").onclick=()=>{token=$("token").value.trim();localStorage.setItem("tomdom_api_token",token);refresh()};
+$("clear").onclick=()=>{token="";$("token").value="";localStorage.removeItem("tomdom_api_token");$("leads").innerHTML='<tr><td colspan="5">Panel rozłączony.</td></tr>';message("Token usunięty z tej przeglądarki.")};
+$("refresh").onclick=refresh;
+$("leadForm").onsubmit=async e=>{e.preventDefault();try{const f=new FormData(e.target),v=Object.fromEntries(f.entries());for(const k of ["latitude","longitude"])v[k]=v[k]===""?null:Number(v[k]);for(const k of ["deadline","contact","description","location"])if(!v[k])v[k]=k==="deadline"?null:"";await api("/api/leads",{method:"POST",body:JSON.stringify(v)});e.target.reset();message("Zlecenie zapisane.");await refresh()}catch(err){message(err.message,true)}};
+$("export").onclick=async()=>{try{const r=await fetch("/api/leads.csv",{headers:{"Authorization":"Bearer "+token}});if(!r.ok)throw new Error("Nie udało się pobrać CSV");const blob=await r.blob(),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="tomdom_leads.csv";a.click();URL.revokeObjectURL(a.href)}catch(e){message(e.message,true)}};
+if(token)refresh();
+</script></body></html>
