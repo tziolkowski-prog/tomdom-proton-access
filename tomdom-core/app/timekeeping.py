@@ -26,6 +26,7 @@ def connect() -> sqlite3.Connection:
     return conn
 
 
+@contextmanager
 def db_conn():
     conn = connect()
     try:
