@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response\nfrom fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, HttpUrl
 
 load_dotenv()
@@ -185,3 +185,8 @@ def export_leads() -> Response:
 def public_config() -> dict[str, Any]:
     return {"base": "Bartoszyce", "max_radius_km": MAX_RADIUS_KM, "distance_method": "Haversine (w linii prostej)",
             "note": "Współrzędne punktu bazowego są konfigurowalne. Brak współrzędnych leada oznacza status WARUNKOWE."}
+
+
+@app.get("/")
+def dashboard() -> FileResponse:
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
