@@ -32,4 +32,44 @@ $("refresh").onclick=refresh;
 $("leadForm").onsubmit=async e=>{e.preventDefault();try{const f=new FormData(e.target),v=Object.fromEntries(f.entries());for(const k of ["latitude","longitude"])v[k]=v[k]===""?null:Number(v[k]);for(const k of ["deadline","contact","description","location"])if(!v[k])v[k]=k==="deadline"?null:"";await api("/api/leads",{method:"POST",body:JSON.stringify(v)});e.target.reset();message("Zlecenie zapisane.");await refresh()}catch(err){message(err.message,true)}};
 $("export").onclick=async()=>{try{const r=await fetch("/api/leads.csv",{headers:{"Authorization":"Bearer "+token}});if(!r.ok)throw new Error("Nie udało się pobrać CSV");const blob=await r.blob(),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="tomdom_leads.csv";a.click();URL.revokeObjectURL(a.href)}catch(e){message(e.message,true)}};
 if(token)refresh();
-</script></body></html>
+
+async function refreshTimeEntries(){
+  if(!token){$("timeMsg").textContent="Najpierw połącz panel tokenem API.";return}
+  try{
+    const rows=await api("/api/time-entries?limit=500");
+    const total=rows.reduce((n,x)=>n+Number(x.hours||0),0);
+    const approved=rows.filter(x=>x.status==="approved").reduce((n,x)=>n+Number(x.hours||0),0);
+    $("hoursTotal").textContent=total.toFixed(2).replace(".",",")+" h";
+    $("hoursApproved").textContent=approved.toFixed(2).replace(".",",")+" h";
+    $("timeRows").innerHTML=rows.length?rows.map(x=>'<tr><td>'+esc(x.employee_name)+'</td><td>'+esc(x.site_name)+'</td><td>'+esc(x.work_date)+'</td><td>'+esc(x.start_time)+'–'+esc(x.end_time)+'<br><span class="muted">przerwa: '+esc(x.break_minutes)+' min</span></td><td><strong>'+Number(x.hours).toFixed(2).replace(".",",")+' h</strong></td><td>'+esc(x.notes||"")+(x.rejection_reason?'<br><span class="muted">Powód: '+esc(x.rejection_reason)+'</span>':"")+'</td><td>'+esc(x.status)+(x.status==="pending"?' <button type="button" class="secondary approveTime" data-id="'+Number(x.id)+'">Zatwierdź</button>':"")+'</td></tr>').join(""):'<tr><td colspan="7">Brak wpisów godzin.</td></tr>';
+    $("timeMsg").textContent="Wczytano "+rows.length+" wpisów ewidencji.";
+  }catch(e){$("timeMsg").textContent=e.message}
+}
+$("timeForm").onsubmit=async e=>{
+  e.preventDefault();
+  try{
+    const v=Object.fromEntries(new FormData(e.target).entries());
+    v.break_minutes=Number(v.break_minutes||0);
+    await api("/api/time-entries",{method:"POST",body:JSON.stringify(v)});
+    $("timeMsg").textContent="Godziny zapisane. Wpis oczekuje na zatwierdzenie.";
+    e.target.reset();
+    await refreshTimeEntries();
+  }catch(err){$("timeMsg").textContent=err.message}
+};
+$("timeRefresh").onclick=refreshTimeEntries;
+$("timeExport").onclick=async()=>{
+  try{
+    const r=await fetch("/api/time-entries.csv",{headers:{"Authorization":"Bearer "+token}});
+    if(!r.ok)throw new Error("Nie udało się pobrać zestawienia godzin.");
+    const blob=await r.blob(),a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);a.download="tomdom_godziny_pracy.csv";a.click();URL.revokeObjectURL(a.href);
+  }catch(e){$("timeMsg").textContent=e.message}
+};
+$("timeRows").addEventListener("click",async e=>{
+  const button=e.target.closest(".approveTime");if(!button)return;
+  try{
+    await api("/api/time-entries/"+button.dataset.id+"/status",{method:"PATCH",body:JSON.stringify({status:"approved"})});
+    await refreshTimeEntries();
+  }catch(err){$("timeMsg").textContent=err.message}
+});
+\n</script></body></html>
