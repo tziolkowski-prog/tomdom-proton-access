@@ -4,6 +4,7 @@ import csv
 import io
 import os
 import sqlite3
+from contextlib import contextmanager
 from datetime import date, datetime, time
 from pathlib import Path
 from typing import Literal
@@ -25,8 +26,20 @@ def connect() -> sqlite3.Connection:
     return conn
 
 
+def db_conn():
+    conn = connect()
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 def init_timekeeping_db() -> None:
-    with connect() as conn:
+    with db_conn() as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS time_entries (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -76,9 +89,11 @@ class TimeEntryStatus(BaseModel):
 
 
 def calculate_hours(start: str, end: str, break_minutes: int) -> float:
+    if start == end:
+        raise HTTPException(status_code=422, detail="Godzina rozpoczęcia i zakończenia nie mogą być identyczne.")
     start_dt = datetime.combine(date.today(), time.fromisoformat(start))
     end_dt = datetime.combine(date.today(), time.fromisoformat(end))
-    if end_dt <= start_dt:
+    if end_dt < start_dt:
         # Obsługa zmiany nocnej, np. 22:00–06:00.
         from datetime import timedelta
         end_dt += timedelta(days=1)
@@ -97,7 +112,7 @@ def row_dict(row: sqlite3.Row) -> dict:
 @router.post("/time-entries", status_code=201)
 def create_time_entry(payload: TimeEntryCreate):
     hours = calculate_hours(payload.start_time, payload.end_time, payload.break_minutes)
-    with connect() as conn:
+    with db_conn() as conn:
         cursor = conn.execute(
             """INSERT INTO time_entries
             (employee_name, site_name, work_date, start_time, end_time, break_minutes, hours, notes)
