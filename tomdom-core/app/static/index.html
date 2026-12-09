@@ -19,6 +19,31 @@
 <section class="panel"><div class="row" style="align-items:center"><h2 style="flex:1">Rejestr zleceń</h2><div class="actions"><button class="secondary" id="refresh">Odśwież</button><button id="export">Eksport CSV</button></div></div>
 <div class="muted">Zlecenia bez współrzędnych nie są automatycznie zatwierdzane. System blokuje wpisy z koordynatami poza skonfigurowanym limitem.</div>
 <div style="overflow:auto;margin-top:12px"><table><thead><tr><th>Zlecenie</th><th>Lokalizacja</th><th>Ocena</th><th>Status</th><th>Termin</th></tr></thead><tbody id="leads"><tr><td colspan="5">Połącz panel, aby pobrać dane.</td></tr></tbody></table></div></section>
+
+<section class="panel">
+  <h2>Ewidencja godzin pracy</h2>
+  <form id="timeForm">
+    <div class="row">
+      <input name="employee_name" placeholder="Pracownik" required>
+      <input name="site_name" placeholder="Budowa / miejsce pracy" required>
+      <input name="work_date" type="date" required>
+    </div>
+    <div class="row">
+      <label>Od <input name="start_time" type="time" required></label>
+      <label>Do <input name="end_time" type="time" required></label>
+      <label>Przerwa (min) <input name="break_minutes" type="number" min="0" max="600" value="0"></label>
+    </div>
+    <textarea name="notes" placeholder="Uwagi (opcjonalnie)"></textarea>
+    <button type="submit">Zapisz godziny</button>
+  </form>
+  <div class="row" style="margin-top:12px">
+    <div><strong>Wszystkie wpisane godziny</strong><div id="hoursTotal">0,00 h</div></div>
+    <div><strong>Zatwierdzone godziny</strong><div id="hoursApproved">0,00 h</div></div>
+    <div class="actions"><button type="button" class="secondary" id="timeRefresh">Odśwież</button><button type="button" id="timeExport">Eksport CSV</button></div>
+  </div>
+  <div id="timeMsg" class="notice">Połącz panel, aby wczytać ewidencję.</div>
+  <div style="overflow:auto"><table><thead><tr><th>Pracownik</th><th>Budowa</th><th>Data</th><th>Godziny</th><th>Łącznie</th><th>Uwagi</th><th>Status</th></tr></thead><tbody id="timeRows"><tr><td colspan="7">Połącz panel, aby pobrać wpisy.</td></tr></tbody></table></div>
+</section>
 </main>
 <script>
 const $=id=>document.getElementById(id);let token=localStorage.getItem("tomdom_api_token")||"";$("token").value=token;
@@ -26,10 +51,50 @@ function message(t,err=false){$("msg").textContent=t;$("msg").className="notice"
 async function api(path,opts={}){const r=await fetch(path,{...opts,headers:{...(opts.headers||{}),"Authorization":"Bearer "+token,...(opts.body?{"Content-Type":"application/json"}:{})}});let d;try{d=await r.json()}catch{d=await r.text()}if(!r.ok)throw new Error(d.detail||"Błąd API "+r.status);return d}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 async function refresh(){if(!token){message("Wprowadź token API.",true);return}try{const rows=await api("/api/leads");$("leads").innerHTML=rows.length?rows.map(x=>'<tr><td><strong>'+esc(x.title)+'</strong><br><span class="muted">'+esc(x.source_name)+' · <a href="'+esc(x.source_url)+'" target="_blank" rel="noopener">źródło</a></span></td><td>'+esc(x.location)+'<br><span class="muted">'+(x.distance_km==null?"brak danych":Number(x.distance_km).toFixed(1)+" km")+'</span></td><td class="tag '+esc(x.decision)+'">'+esc(x.decision)+'<br><span class="muted">'+esc(x.decision_reason)+'</span></td><td>'+esc(x.status)+'</td><td>'+esc(x.deadline||"brak")+'</td></tr>').join(""):'<tr><td colspan="5">Brak zapisanych zleceń.</td></tr>';message("Połączono. Liczba zleceń: "+rows.length)}catch(e){message(e.message,true)}}
-$("save").onclick=()=>{token=$("token").value.trim();localStorage.setItem("tomdom_api_token",token);refresh()};
+$("save").onclick=()=>{token=$("token").value.trim();localStorage.setItem("tomdom_api_token",token);refresh();refreshTimeEntries()};
 $("clear").onclick=()=>{token="";$("token").value="";localStorage.removeItem("tomdom_api_token");$("leads").innerHTML='<tr><td colspan="5">Panel rozłączony.</td></tr>';message("Token usunięty z tej przeglądarki.")};
 $("refresh").onclick=refresh;
 $("leadForm").onsubmit=async e=>{e.preventDefault();try{const f=new FormData(e.target),v=Object.fromEntries(f.entries());for(const k of ["latitude","longitude"])v[k]=v[k]===""?null:Number(v[k]);for(const k of ["deadline","contact","description","location"])if(!v[k])v[k]=k==="deadline"?null:"";await api("/api/leads",{method:"POST",body:JSON.stringify(v)});e.target.reset();message("Zlecenie zapisane.");await refresh()}catch(err){message(err.message,true)}};
 $("export").onclick=async()=>{try{const r=await fetch("/api/leads.csv",{headers:{"Authorization":"Bearer "+token}});if(!r.ok)throw new Error("Nie udało się pobrać CSV");const blob=await r.blob(),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="tomdom_leads.csv";a.click();URL.revokeObjectURL(a.href)}catch(e){message(e.message,true)}};
-if(token)refresh();
-</script></body></html>
+if(token){refresh();refreshTimeEntries()}
+
+async function refreshTimeEntries(){
+  if(!token){$("timeMsg").textContent="Najpierw połącz panel tokenem API.";return}
+  try{
+    const rows=await api("/api/time-entries?limit=500");
+    const total=rows.reduce((n,x)=>n+Number(x.hours||0),0);
+    const approved=rows.filter(x=>x.status==="approved").reduce((n,x)=>n+Number(x.hours||0),0);
+    $("hoursTotal").textContent=total.toFixed(2).replace(".",",")+" h";
+    $("hoursApproved").textContent=approved.toFixed(2).replace(".",",")+" h";
+    $("timeRows").innerHTML=rows.length?rows.map(x=>'<tr><td>'+esc(x.employee_name)+'</td><td>'+esc(x.site_name)+'</td><td>'+esc(x.work_date)+'</td><td>'+esc(x.start_time)+'–'+esc(x.end_time)+'<br><span class="muted">przerwa: '+esc(x.break_minutes)+' min</span></td><td><strong>'+Number(x.hours).toFixed(2).replace(".",",")+' h</strong></td><td>'+esc(x.notes||"")+(x.rejection_reason?'<br><span class="muted">Powód: '+esc(x.rejection_reason)+'</span>':"")+'</td><td>'+esc(x.status)+(x.status==="pending"?' <button type="button" class="secondary approveTime" data-id="'+Number(x.id)+'">Zatwierdź</button>':"")+'</td></tr>').join(""):'<tr><td colspan="7">Brak wpisów godzin.</td></tr>';
+    $("timeMsg").textContent="Wczytano "+rows.length+" wpisów ewidencji.";
+  }catch(e){$("timeMsg").textContent=e.message}
+}
+$("timeForm").onsubmit=async e=>{
+  e.preventDefault();
+  try{
+    const v=Object.fromEntries(new FormData(e.target).entries());
+    v.break_minutes=Number(v.break_minutes||0);
+    await api("/api/time-entries",{method:"POST",body:JSON.stringify(v)});
+    $("timeMsg").textContent="Godziny zapisane. Wpis oczekuje na zatwierdzenie.";
+    e.target.reset();
+    await refreshTimeEntries();
+  }catch(err){$("timeMsg").textContent=err.message}
+};
+$("timeRefresh").onclick=refreshTimeEntries;
+$("timeExport").onclick=async()=>{
+  try{
+    const r=await fetch("/api/time-entries.csv",{headers:{"Authorization":"Bearer "+token}});
+    if(!r.ok)throw new Error("Nie udało się pobrać zestawienia godzin.");
+    const blob=await r.blob(),a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);a.download="tomdom_godziny_pracy.csv";a.click();URL.revokeObjectURL(a.href);
+  }catch(e){$("timeMsg").textContent=e.message}
+};
+$("timeRows").addEventListener("click",async e=>{
+  const button=e.target.closest(".approveTime");if(!button)return;
+  try{
+    await api("/api/time-entries/"+button.dataset.id+"/status",{method:"PATCH",body:JSON.stringify({status:"approved"})});
+    await refreshTimeEntries();
+  }catch(err){$("timeMsg").textContent=err.message}
+});
+\n</script></body></html>

@@ -5,10 +5,10 @@ Oddzielny system firmy TOMDOM. Nie modyfikuje istniejącej aplikacji Proton Acce
 ## Uruchomienie na laptopie (Windows)
 1. Zainstaluj Python 3.11 lub nowszy.
 2. Pobierz katalog `tomdom-core` z tej gałęzi na laptop.
-3. Uruchom `run_windows.bat`. Przy pierwszym uruchomieniu utworzy środowisko i zainstaluje zależności.
-4. Skrypt utworzy `.env` z szablonu i zatrzyma się. Wygeneruj długi losowy token i wpisz go jako `TOMDOM_API_TOKEN` w `.env`.
-5. Uruchom ponownie `run_windows.bat`.
-6. Kontrola: `http://127.0.0.1:8000/health`. Dokumentacja API: `http://127.0.0.1:8000/docs`.
+3. Uruchom `start-app.vbs` albo dwukrotnie kliknij `run_windows.bat`.
+4. Przy pierwszym uruchomieniu skrypt utworzy środowisko, zainstaluje zależności i automatycznie wygeneruje token API w pliku `.env`.
+5. Skrypt uruchomi serwer i otworzy `http://127.0.0.1:8000`. Token wyświetli się w oknie konsoli. Wklej go w polu dostępu w panelu.
+6. Kolejne uruchomienia zachowują istniejący `.env` i bazę danych. Kontrola działania: `http://127.0.0.1:8000/health`. Dokumentacja API: `http://127.0.0.1:8000/docs`.
 
 Token wygenerujesz poleceniem:
 `py -c "import secrets; print(secrets.token_urlsafe(48))"`
@@ -42,3 +42,21 @@ curl -X POST http://127.0.0.1:8000/api/leads ^
 
 ## Testy
 `python -m unittest discover -s tests`
+
+
+## Ewidencja godzin pracy
+
+Panel TOMDOM CORE zawiera teraz sekcję „Ewidencja godzin pracy”.
+
+Dostępne endpointy (wymagają nagłówka `Authorization: Bearer TWÓJ_TOKEN`):
+- `POST /api/time-entries` — dodanie wpisu pracownika i budowy;
+- `GET /api/time-entries` — lista wpisów, filtrowanie po pracowniku, budowie, dacie i statusie;
+- `GET /api/time-entries/summary` — podsumowanie godzin pracowników;
+- `PATCH /api/time-entries/{id}/status` — zatwierdzenie lub odrzucenie wpisu;
+- `GET /api/time-entries.csv` — eksport ewidencji do CSV.
+
+Obliczanie uwzględnia przerwę oraz zmianę nocną przechodzącą przez północ. Nowe wpisy otrzymują status `pending`; zatwierdzone godziny są liczone osobno. Dane są przechowywane w tej samej bazie SQLite TOMDOM.
+
+Testy: `python -m unittest discover -s tests`.
+
+Uwaga: to jest moduł ewidencji w panelu administracyjnym zabezpieczonym wspólnym tokenem API. Indywidualne konta pracowników, ich osobne logowanie i wdrożenie na laptopie wymagają kolejnego etapu oraz dostępu do środowiska docelowego. Zmiany w gałęzi GitHub nie aktualizują automatycznie działającego serwera ani aplikacji na telefonie.
